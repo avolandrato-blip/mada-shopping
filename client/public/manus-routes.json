@@ -1,1 +1,20 @@
-{"routes":[{"path":"/","title":"Mada Shopping — Marketplace malgache"},{"path":"/produit/:slug","title":"Fiche produit — Mada Shopping"},{"path":"/categories/:slug","title":"Catégorie — Mada Shopping"}]}
+{
+  "routes": [
+    {
+      "path": "/",
+      "title": "Boutique Mada Shopping"
+    },
+    {
+      "path": "/admin.html",
+      "title": "Administration Mada Shopping"
+    },
+    {
+      "path": "/produit/:slug",
+      "title": "Fiche produit"
+    },
+    {
+      "path": "/categories/:slug",
+      "title": "Catégorie"
+    }
+  ]
+}

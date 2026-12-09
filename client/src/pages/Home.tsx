@@ -1,224 +1,193 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useLocation } from "wouter";
 import { toast } from "sonner";
 import {
-  ArrowLeft, ArrowRight, ArrowUpRight, Check, ChevronDown, ChevronRight,
-  Heart, Menu, Search, ShoppingBag, ShoppingBasket, SlidersHorizontal, Sparkles,
-  Store, Truck, X,
+  ArrowRight, Check, ChevronDown, ChevronRight, Heart, Menu, Search, ShoppingBag,
+  ShoppingBasket, SlidersHorizontal, Sparkles, Store, Truck, X,
 } from "lucide-react";
-import { categories, formatPrice, products, type Product } from "@/data/catalog";
+import { productImageUrl, supabase } from "@/lib/supabase";
 
-type HomeProps = { productSlug?: string; categorySlug?: string };
+const formatPrice = (amount: number) => `${new Intl.NumberFormat("fr-FR").format(amount)} Ar`;
+const slugify = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().trim().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "");
+
+type Category = { id: string; name: string; slug: string; parent_id: string | null; sort_order: number };
+type Product = {
+  id: string; slug: string; name: string; description: string; category_id: string | null;
+  price_ar: number; compare_at_price_ar: number | null; stock: number; image_path: string;
+  seller: string; origin: string;
+};
+type OrderReceipt = { order_id: string; order_code: string; subtotal_ar: number; deposit_due_ar: number; shipping_fee_ar: number; total_ar: number; shipping_quote_pending: boolean };
 
 function Brand() {
-  return (
-    <a className="brand" href="/" aria-label="Mada Shopping, accueil">
-      <span className="brand-mark" aria-hidden="true"><span>m</span><i /></span>
-      <span className="brand-name">mada<span>shopping</span></span>
-    </a>
-  );
+  return <a className="brand" href="/" aria-label="Mada Shopping, accueil"><span className="brand-mark" aria-hidden="true"><span>m</span><i /></span><span className="brand-name">mada<span>shopping</span></span></a>;
 }
 
-function Header({ search, setSearch, favoriteCount, basketCount }: {
-  search: string; setSearch: (value: string) => void; favoriteCount: number; basketCount: number;
+function Checkout({
+  open, onClose, cart, products, settings, onComplete,
+}: {
+  open: boolean; onClose: () => void; cart: Record<string, number>; products: Product[];
+  settings: { mobile_money_instructions: string; bank_transfer_instructions: string } | null;
+  onComplete: () => void;
 }) {
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [, setLocation] = useLocation();
-  return (
-    <>
-      <div className="announcement"><span>LES BONNES TROUVAILLES SONT ICI</span><span className="announce-dot">✳</span><span>Découvre le meilleur du quotidien</span><ArrowRight size={14} /></div>
-      <header className="site-header">
-        <div className="header-main wrap">
-          <button className="icon-button mobile-menu" aria-label="Ouvrir le menu" onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button>
-          <Brand />
-          <div className="searchbar">
-            <Search size={18} />
-            <input aria-label="Rechercher un produit" placeholder="Tu cherches quoi aujourd’hui ?" value={search} onChange={(event) => setSearch(event.target.value)} />
-            {search && <button aria-label="Effacer la recherche" className="search-clear" onClick={() => setSearch("")}><X size={15} /></button>}
-            <kbd>⌘ K</kbd>
-          </div>
-          <div className="header-actions">
-            <button className="header-action" onClick={() => toast("Ton compte sera bientôt disponible.")}><span className="action-icon"><Store size={19} /></span><span>Mon compte</span></button>
-            <button className="header-action" onClick={() => toast(favoriteCount ? `${favoriteCount} favori${favoriteCount > 1 ? "s" : ""} enregistré${favoriteCount > 1 ? "s" : ""} sur cet appareil.` : "Ajoute un article à tes favoris.")}><span className="action-icon"><Heart size={19} />{favoriteCount > 0 && <b className="counter">{favoriteCount}</b>}</span><span>Favoris</span></button>
-            <button className="header-action cart-action" onClick={() => toast(basketCount ? `${basketCount} article${basketCount > 1 ? "s" : ""} dans le panier démo. Les commandes ne sont pas activées.` : "Ton panier démo est vide.")}><span className="action-icon"><ShoppingBag size={19} />{basketCount > 0 && <b className="counter">{basketCount}</b>}</span><span>Panier</span></button>
-          </div>
-        </div>
-        <nav className={`category-nav ${menuOpen ? "nav-open" : ""}`} aria-label="Catégories">
-          <div className="wrap nav-inner">
-            <button className="nav-link nav-all" onClick={() => { setMenuOpen(false); setLocation("/"); }}>Tout voir <ChevronDown size={14} /></button>
-            {categories.map((category) => <a key={category.slug} href={`/categories/${category.slug}`} onClick={() => setMenuOpen(false)}>{category.label}</a>)}
-            <span className="nav-spacer" />
-            <button className="nav-link nav-seller" onClick={() => toast("L’espace vendeurs arrive dans une prochaine étape.")}><Store size={15} /> Vendre sur Mada</button>
-          </div>
-        </nav>
-      </header>
-    </>
-  );
-}
+  const [deliveryType, setDeliveryType] = useState<"tana" | "province">("tana");
+  const [provider, setProvider] = useState("soatrans");
+  const [paymentMethod, setPaymentMethod] = useState<"mobile_money" | "bank_transfer">("mobile_money");
+  const [busy, setBusy] = useState(false);
+  const proofRef = useRef<HTMLInputElement>(null);
+  const selected = products.filter((product) => (cart[product.id] ?? 0) > 0);
+  const subtotal = selected.reduce((sum, product) => sum + product.price_ar * (cart[product.id] ?? 0), 0);
+  if (!open) return null;
 
-function ProductCard({ product, favorite, onFavorite, onAdd }: {
-  product: Product; favorite: boolean; onFavorite: () => void; onAdd: () => void;
-}) {
-  return (
-    <article className="product-card">
-      <a className="product-image" href={`/produit/${product.slug}`} aria-label={`Voir ${product.name}`}>
-        <img src={product.image} alt={product.name} loading="lazy" />
-        {product.badge && <span className={`product-badge ${product.badge.includes("Fait") || product.badge.includes("Création") ? "badge-local" : ""}`}>{product.badge}</span>}
-      </a>
-      <button className={`favorite-button ${favorite ? "is-favorite" : ""}`} aria-label={favorite ? `Retirer ${product.name} des favoris` : `Ajouter ${product.name} aux favoris`} onClick={onFavorite}><Heart size={18} fill={favorite ? "currentColor" : "none"} /></button>
-      <div className="product-info">
-        <div className="product-category">{categories.find((item) => item.slug === product.category)?.label}</div>
-        <a href={`/produit/${product.slug}`} className="product-title">{product.name}</a>
-        <div className="rating-line"><span className="star">★</span><b>{product.rating.toFixed(1)}</b><span>({product.reviews})</span><span className="seller-mini">· {product.seller}</span></div>
-        <div className="product-price-row"><div><strong>{formatPrice(product.price)}</strong>{product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</div><button className="add-button" onClick={onAdd} aria-label={`Ajouter ${product.name} au panier démo`}><ShoppingBasket size={17} /></button></div>
+  const submit = async (event: React.FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    const form = new FormData(event.currentTarget);
+    const file = proofRef.current?.files?.[0];
+    if (!selected.length) return toast.error("Votre panier est vide ou les articles ne sont plus disponibles.");
+    if (!file) return toast.error("Ajoutez la preuve du paiement de l’acompte.");
+    if (file.size > 5 * 1024 * 1024) return toast.error("Le fichier doit faire 5 Mo maximum.");
+    setBusy(true);
+    try {
+      const { data, error } = await supabase.rpc("place_order", {
+        p_customer: { name: form.get("name"), phone: form.get("phone"), email: form.get("email") || null, payment_method: paymentMethod },
+        p_delivery: {
+          type: deliveryType,
+          address: form.get("address"),
+          city: form.get("city"),
+          region: form.get("region") || "",
+          provider: deliveryType === "province" ? provider : null,
+        },
+        p_cart: selected.map((product) => ({ product_id: product.id, quantity: cart[product.id] })),
+      });
+      if (error) throw error;
+      const receipt = (Array.isArray(data) ? data[0] : data) as OrderReceipt | null;
+      if (!receipt?.order_id) throw new Error("La commande n’a pas retourné de référence.");
+      const extension = file.name.split(".").pop()?.toLowerCase().replace(/[^a-z0-9]/g, "") || "bin";
+      const objectName = `${receipt.order_id}/${crypto.randomUUID()}.${extension}`;
+      const upload = await supabase.storage.from("payment-proofs").upload(objectName, file, { contentType: file.type, upsert: false });
+      if (upload.error) throw new Error(`Commande ${receipt.order_code} créée, mais l’envoi de la preuve a échoué : ${upload.error.message}`);
+      const attach = await supabase.rpc("attach_payment_proof", { p_order_id: receipt.order_id, p_object_name: objectName });
+      if (attach.error) throw new Error(`Commande ${receipt.order_code} créée, mais la preuve n’a pas pu être liée : ${attach.error.message}`);
+      toast.success(`Commande ${receipt.order_code} enregistrée`, {
+        description: `Acompte reçu en preuve : ${formatPrice(Number(receipt.deposit_due_ar))}. Notre équipe vérifiera le paiement.`,
+        duration: 9000,
+      });
+      onComplete();
+      onClose();
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Impossible d’enregistrer la commande.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  return <div className="checkout-backdrop" role="presentation" onMouseDown={(event) => { if (event.target === event.currentTarget) onClose(); }}>
+    <section className="checkout-panel" role="dialog" aria-modal="true" aria-labelledby="checkout-title">
+      <div className="checkout-heading"><div><span className="eyebrow">DERNIÈRE ÉTAPE</span><h2 id="checkout-title">Confirmer la commande</h2></div><button className="icon-button" aria-label="Fermer" onClick={onClose}><X /></button></div>
+      <div className="checkout-summary">
+        {selected.map((product) => <div key={product.id}><span>{product.name} × {cart[product.id]}</span><b>{formatPrice(product.price_ar * cart[product.id])}</b></div>)}
+        <div><span>Sous-total des articles</span><b>{formatPrice(subtotal)}</b></div>
+        <div className="deposit-line"><span>Acompte à verser (30 %)</span><b>{formatPrice(Math.round(subtotal * 0.3))}</b></div>
+        <div><span>Livraison estimée</span><b>{deliveryType === "tana" ? formatPrice(5000) : "À confirmer"}</b></div>
+        <div><span>Total estimé</span><b>{deliveryType === "tana" ? formatPrice(subtotal + 5000) : `${formatPrice(subtotal)} + livraison`}</b></div>
+        <small>L’acompte de 30 % est calculé sur les articles, hors livraison. En province, le transporteur confirmera le tarif.</small>
       </div>
-    </article>
-  );
+      <form className="checkout-form" onSubmit={submit}>
+        <div className="form-grid"><label>Nom complet<input name="name" autoComplete="name" required maxLength={120} /></label><label>Téléphone<input name="phone" type="tel" autoComplete="tel" required maxLength={40} /></label></div>
+        <label>E-mail (facultatif)<input name="email" type="email" autoComplete="email" maxLength={200} /></label>
+        <fieldset><legend>Lieu de livraison</legend><div className="delivery-choice"><label><input type="radio" checked={deliveryType === "tana"} onChange={() => setDeliveryType("tana")} /> Antananarivo (5 000 Ar)</label><label><input type="radio" checked={deliveryType === "province"} onChange={() => setDeliveryType("province")} /> Province (tarif à confirmer)</label></div></fieldset>
+        <div className="form-grid"><label>Ville / commune<input name="city" required defaultValue={deliveryType === "tana" ? "Antananarivo" : ""} /></label><label>{deliveryType === "province" ? "Région" : "Quartier"}<input name="region" /></label></div>
+        <label>Adresse de livraison<input name="address" required maxLength={250} placeholder="Fokontany, rue, repère…" /></label>
+        {deliveryType === "province" && <label>Transporteur<select value={provider} onChange={(event) => setProvider(event.target.value)}><option value="soatrans">Soatrans Colis</option><option value="cotisse">COTISSE</option><option value="autre">Autre prestataire</option></select></label>}
+        <fieldset><legend>Mode de paiement de l’acompte</legend><div className="delivery-choice"><label><input type="radio" checked={paymentMethod === "mobile_money"} onChange={() => setPaymentMethod("mobile_money")} /> Mobile Money</label><label><input type="radio" checked={paymentMethod === "bank_transfer"} onChange={() => setPaymentMethod("bank_transfer")} /> Virement bancaire</label></div></fieldset><div className="payment-instructions"><b>{paymentMethod === "mobile_money" ? "Mobile Money" : "Virement bancaire"}</b><p>{(paymentMethod === "mobile_money" ? settings?.mobile_money_instructions : settings?.bank_transfer_instructions) || "Les coordonnées de paiement seront ajoutées par l’administration. N’effectuez pas le paiement avant de les avoir reçues."}</p><p>L’acompte de 30 % porte sur les articles. Joignez ensuite la preuve du paiement.</p></div>
+        <label>Preuve de paiement (image ou PDF, 5 Mo max)<input ref={proofRef} type="file" accept="image/jpeg,image/png,image/webp,application/pdf" required /></label>
+        <button className="button button-dark checkout-submit" type="submit" disabled={busy}>{busy ? "Enregistrement…" : <>Envoyer la commande et la preuve <ArrowRight size={16} /></>}</button>
+        <p className="checkout-privacy">Aucun compte client n’est nécessaire. Vos informations servent uniquement au traitement de la commande.</p>
+      </form>
+    </section>
+  </div>;
 }
 
-function Footer() {
-  return (
-    <footer className="site-footer">
-      <div className="wrap footer-top">
-        <div><Brand /><p>Les trouvailles du quotidien, réunies au même endroit. Pensé avec le cœur à Madagascar.</p></div>
-        <div className="footer-col"><b>Explorer</b><a href="/">Tous les produits</a><a href="/categories/mode">Mode & accessoires</a><a href="/categories/maison">Maison & déco</a></div>
-        <div className="footer-col"><b>La boutique</b><a href="#a-propos">À propos de Mada Shopping</a><a href="#local">Les créations locales</a><a href="#vendeurs">Devenir vendeur</a></div>
-        <div className="footer-note"><span className="demo-pill"><span /> Site de démonstration</span><p>Les produits et les prix affichés sont des exemples. La prise de commande et le paiement en ligne ne sont pas activés.</p></div>
-      </div>
-      <div className="wrap footer-bottom"><span>© 2026 Mada Shopping</span><span>Une marketplace pensée pour Madagascar <span className="madagascar-heart">♥</span></span></div>
-    </footer>
-  );
-}
-
-export default function Home({ productSlug, categorySlug }: HomeProps) {
+export default function Home({ productSlug, categorySlug }: { productSlug?: string; categorySlug?: string }) {
   const [, setLocation] = useLocation();
+  const [categories, setCategories] = useState<Category[]>([]);
+  const [products, setProducts] = useState<Product[]>([]);
   const [search, setSearch] = useState("");
   const [activeCategory, setActiveCategory] = useState(categorySlug ?? "tout");
   const [sort, setSort] = useState("recommande");
   const [favorites, setFavorites] = useState<string[]>([]);
-  const [basketCount, setBasketCount] = useState(0);
+  const [cart, setCart] = useState<Record<string, number>>(() => {
+    try {
+      if (typeof window === "undefined") return {};
+      return JSON.parse(window.localStorage.getItem("mada-shopping-cart") || "{}") as Record<string, number>;
+    } catch { return {}; }
+  });
+  const [cartOpen, setCartOpen] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState("");
+  const [settings, setSettings] = useState<{ home_hero_image: string; mobile_money_instructions: string; bank_transfer_instructions: string } | null>(null);
+  const [menuOpen, setMenuOpen] = useState(false);
+
+  useEffect(() => {
+    try { window.localStorage.setItem("mada-shopping-cart", JSON.stringify(cart)); } catch { /* storage may be unavailable */ }
+  }, [cart]);
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      setLoading(true);
+      const [categoryResult, productResult, settingsResult] = await Promise.all([
+        supabase.from("categories").select("id,name,slug,parent_id,sort_order").eq("is_active", true).order("sort_order"),
+        supabase.from("products").select("id,slug,name,description,category_id,price_ar,compare_at_price_ar,stock,image_path,seller,origin").eq("is_active", true).gt("stock", 0).order("sort_order").limit(100),
+        supabase.from("store_settings").select("home_hero_image,mobile_money_instructions,bank_transfer_instructions").eq("id", true).maybeSingle(),
+      ]);
+      if (!active) return;
+      if (categoryResult.error || productResult.error) setLoadError("Le catalogue ne peut pas être chargé pour le moment.");
+      else {
+        setCategories((categoryResult.data ?? []) as Category[]);
+        setProducts((productResult.data ?? []) as Product[]);
+        setLoadError("");
+      }
+      if (settingsResult.data) setSettings(settingsResult.data);
+      setLoading(false);
+    }
+    void load();
+    return () => { active = false; };
+  }, []);
 
   const selectedProduct = products.find((product) => product.slug === productSlug);
   const selectedCategory = categories.find((category) => category.slug === categorySlug);
   const listingProducts = useMemo(() => {
     const query = search.trim().toLocaleLowerCase("fr-FR");
     const matching = products.filter((product) => {
-      const matchesCategory = activeCategory === "tout" || product.category === activeCategory;
-      const category = categories.find((item) => item.slug === product.category)?.label ?? "";
-      const matchesQuery = !query || `${product.name} ${product.description} ${product.category} ${category} ${product.seller}`.toLocaleLowerCase("fr-FR").includes(query);
-      return matchesCategory && matchesQuery;
+      const category = categories.find((item) => item.id === product.category_id);
+      const matchesCategory = activeCategory === "tout" || category?.slug === activeCategory || category?.parent_id === categories.find((item) => item.slug === activeCategory)?.id;
+      const matchesSearch = !query || `${product.name} ${product.description} ${category?.name ?? ""}`.toLocaleLowerCase("fr-FR").includes(query);
+      return matchesCategory && matchesSearch;
     });
-    if (sort === "prix-croissant") return [...matching].sort((a, b) => a.price - b.price);
-    if (sort === "prix-decroissant") return [...matching].sort((a, b) => b.price - a.price);
-    if (sort === "notes") return [...matching].sort((a, b) => b.rating - a.rating);
+    if (sort === "prix-croissant") return [...matching].sort((a, b) => a.price_ar - b.price_ar);
+    if (sort === "prix-decroissant") return [...matching].sort((a, b) => b.price_ar - a.price_ar);
     return matching;
-  }, [activeCategory, search, sort]);
+  }, [activeCategory, categories, products, search, sort]);
 
-  const toggleFavorite = (slug: string) => setFavorites((current) => current.includes(slug) ? current.filter((item) => item !== slug) : [...current, slug]);
-  const addDemoBasket = () => {
-    setBasketCount((count) => count + 1);
-    toast.success("Ajouté au panier démo", { description: "Aucune commande ne sera passée." });
+  const addToCart = (product: Product) => {
+    setCart((current) => ({ ...current, [product.id]: Math.min((current[product.id] ?? 0) + 1, product.stock) }));
+    toast.success("Ajouté au panier");
   };
-  const isSpecialPage = Boolean(productSlug || categorySlug);
+  const cartCount = Object.values(cart).reduce((sum, quantity) => sum + quantity, 0);
+  const cartSubtotal = products.reduce((sum, product) => sum + product.price_ar * (cart[product.id] ?? 0), 0);
+  const toggleFavorite = (id: string) => setFavorites((items) => items.includes(id) ? items.filter((item) => item !== id) : [...items, id]);
+  const categoryLabel = (id: string | null) => categories.find((category) => category.id === id)?.name ?? "Sélection";
 
-  return (
-    <div className="app-shell">
-      <Header search={search} setSearch={setSearch} favoriteCount={favorites.length} basketCount={basketCount} />
-      <main>
-        {productSlug ? (
-          selectedProduct ? <ProductDetails product={selectedProduct} onBack={() => setLocation("/")} favorite={favorites.includes(selectedProduct.slug)} onFavorite={() => toggleFavorite(selectedProduct.slug)} onAdd={addDemoBasket} /> : <div className="wrap empty-state"><h2>Produit introuvable</h2><a href="/">Retour à l’accueil</a></div>
-        ) : (
-          <>
-            {!isSpecialPage && !search && activeCategory === "tout" && <Hero />}
-            {!isSpecialPage && !search && activeCategory === "tout" && <CategoryStrip onSelect={(slug) => { setActiveCategory(slug); setLocation(`/categories/${slug}`); }} />}
-            <section className="wrap catalog-section" id="catalogue">
-              <div className="section-heading catalog-heading">
-                <div><span className="eyebrow">{search ? "RÉSULTATS DE RECHERCHE" : selectedCategory ? "CATÉGORIE" : isSpecialPage ? "TOUS LES PRODUITS" : "LA SÉLECTION DU MOMENT"}</span><h2>{search ? `On a trouvé ça pour « ${search} »` : selectedCategory ? selectedCategory.label : activeCategory !== "tout" ? categories.find((item) => item.slug === activeCategory)?.label : "De belles trouvailles, à petits prix."}</h2><p>{search ? `${listingProducts.length} article${listingProducts.length > 1 ? "s" : ""} dans notre sélection` : "Des idées utiles, des coups de cœur locaux et de petits prix."}</p></div>
-                {!isSpecialPage && !search && <a className="text-link" href="#catalogue">Voir tout <ArrowRight size={16} /></a>}
-              </div>
-              <div className="catalog-toolbar">
-                <div className="filter-chips"><button className={activeCategory === "tout" ? "chip active" : "chip"} onClick={() => { setActiveCategory("tout"); setLocation("/"); }}>Tout</button>{categories.map((category) => <button key={category.slug} className={activeCategory === category.slug ? "chip active" : "chip"} onClick={() => { setActiveCategory(category.slug); setLocation(`/categories/${category.slug}`); }}>{category.label}</button>)}</div>
-                <label className="sort-control"><SlidersHorizontal size={15} /><span>Trier :</span><select value={sort} onChange={(event) => setSort(event.target.value)} aria-label="Trier les produits"><option value="recommande">Pour toi</option><option value="prix-croissant">Prix croissant</option><option value="prix-decroissant">Prix décroissant</option><option value="notes">Mieux notés</option></select><ChevronDown size={13} /></label>
-              </div>
-              {listingProducts.length ? <div className="product-grid">{listingProducts.map((product) => <ProductCard key={product.id} product={product} favorite={favorites.includes(product.slug)} onFavorite={() => toggleFavorite(product.slug)} onAdd={addDemoBasket} />)}</div> : <div className="empty-state"><span className="empty-emoji">⌕</span><h3>Aucune trouvaille pour l’instant</h3><p>Essaie un autre mot ou explore nos catégories.</p><button className="button button-dark" onClick={() => { setSearch(""); setActiveCategory("tout"); setLocation("/"); }}>Tout parcourir <ArrowRight size={16} /></button></div>}
-            </section>
-            {!isSpecialPage && !search && activeCategory === "tout" && <LocalFeature />}
-            {!isSpecialPage && !search && activeCategory === "tout" && <Newsletter />}
-          </>
-        )}
-      </main>
-      <Footer />
-    </div>
-  );
-}
-
-function Hero() {
-  const [, setLocation] = useLocation();
-  return (
-    <section className="wrap hero-wrap">
-      <div className="hero">
-        <div className="hero-copy">
-          <span className="hero-kicker"><Sparkles size={14} /> LA BOUTIQUE QUI A DE TOUT</span>
-          <h1>De belles trouvailles.<br /><span>Des prix tout doux.</span></h1>
-          <p>Petits objets malins, jolies créations d’ici et essentiels du quotidien. Tout le monde y trouve son bonheur.</p>
-          <div className="hero-buttons"><button className="button button-dark" onClick={() => document.getElementById("catalogue")?.scrollIntoView({ behavior: "smooth" })}>Explorer la boutique <ArrowRight size={16} /></button><button className="button button-outline" onClick={() => setLocation("/categories/mode")}>Les créations locales <ArrowUpRight size={16} /></button></div>
-          <div className="hero-proof"><span className="avatar-stack"><i>R</i><i>A</i><i>M</i></span><span>Des trouvailles sélectionnées<br /><b>avec attention, ici à Madagascar</b></span></div>
-        </div>
-        <div className="hero-art" aria-label="Sélection de créations et accessoires du quotidien"><img src="/manus-storage/public/async-images/RRVQQAdv4o3Q80OZu2npn6/image-1.webp" alt="Sélection Mada Shopping avec sac en raphia et accessoires colorés" /><div className="hero-sticker"><span>les coups<br />de cœur</span><b>✳</b></div><div className="hero-art-caption"><span className="caption-dot" /> DES TROUVAILLES D’ICI</div></div>
-        <div className="hero-confetti confetti-one">✳</div><div className="hero-confetti confetti-two">✦</div>
-      </div>
-      <div className="trust-row"><div><span className="trust-icon orange"><ShoppingBag size={18} /></span><span><b>Tout au même endroit</b><small>Des essentiels et des idées cadeaux</small></span></div><div><span className="trust-icon green"><Sparkles size={18} /></span><span><b>Des créations locales</b><small>Un coup de projecteur sur nos talents</small></span></div><div><span className="trust-icon purple"><Truck size={18} /></span><span><b>Une marketplace qui grandit</b><small>La boutique officielle pour commencer</small></span></div></div>
-    </section>
-  );
-}
-
-function CategoryStrip({ onSelect }: { onSelect: (slug: string) => void }) {
-  return (
-    <section className="wrap category-section">
-      <div className="section-heading"><div><span className="eyebrow">À CHACUN SA TROUVAILLE</span><h2>Qu’est-ce qui te ferait plaisir ?</h2></div><div className="slider-arrows"><button aria-label="Catégories précédentes" onClick={() => document.getElementById("category-list")?.scrollBy({ left: -260, behavior: "smooth" })}><ArrowLeft size={17} /></button><button aria-label="Catégories suivantes" onClick={() => document.getElementById("category-list")?.scrollBy({ left: 260, behavior: "smooth" })}><ArrowRight size={17} /></button></div></div>
-      <div className="category-list" id="category-list">{categories.map((category, index) => <button key={category.slug} className={`category-tile tone-${category.color}`} onClick={() => onSelect(category.slug)}><span className="category-illustration">{category.icon}</span><span className="category-name">{category.label}</span><span className="category-count">{[34, 21, 18, 26, 14, 11][index]} produits <ChevronRight size={13} /></span></button>)}</div>
-    </section>
-  );
-}
-
-function LocalFeature() {
-  const [, setLocation] = useLocation();
-  return (
-    <section className="wrap local-feature" id="local">
-      <div className="local-feature-image"><img src="/images/colorful-bags.jpg" alt="Sacs tressés aux couleurs vibrantes confectionnés à Madagascar" loading="lazy" /><span className="image-label">FAIT AVEC LE CŒUR, ICI</span></div>
-      <div className="local-feature-copy"><span className="eyebrow">L’ART DE FAIRE LOCAL</span><h2>Des mains d’ici,<br /><em>des pièces uniques.</em></h2><p>Le raphia tressé, les tissus pleins de vie, les détails faits main… On met en lumière les petites marques et les beaux savoir-faire de Madagascar.</p><button className="button button-dark" onClick={() => setLocation("/categories/mode")}>Voir les créations locales <ArrowRight size={16} /></button><div className="local-note"><span>✳</span> Derrière chaque pièce, il y a une histoire.</div></div>
-      <div className="local-doodle">✳</div>
-    </section>
-  );
-}
-
-function Newsletter() {
-  const [email, setEmail] = useState("");
-  const [submitted, setSubmitted] = useState(false);
-  return (
-    <section className="wrap newsletter">
-      <div className="newsletter-spark">✳</div><div><span className="eyebrow">ON GARDE LE CONTACT ?</span><h2>Les bons plans, sans chichi.</h2><p>Des idées et des nouveautés directement dans ta boîte mail.</p></div>
-      <form className="newsletter-form" onSubmit={(event) => { event.preventDefault(); if (!email.includes("@")) { toast.error("Ajoute une adresse e-mail valide."); return; } setSubmitted(true); toast.success("Merci ! L’inscription à la newsletter sera bientôt disponible."); }}><input type="email" placeholder="Ton adresse e-mail" aria-label="Adresse e-mail" value={email} onChange={(event) => setEmail(event.target.value)} required disabled={submitted} /><button type="submit" className="button button-dark">{submitted ? <><Check size={16} /> C’est noté</> : <>M’inscrire <ArrowRight size={15} /></>}</button></form>
-    </section>
-  );
-}
-
-function ProductDetails({ product, onBack, favorite, onFavorite, onAdd }: {
-  product: Product; onBack: () => void; favorite: boolean; onFavorite: () => void; onAdd: () => void;
-}) {
-  const [, setLocation] = useLocation();
-  const categoryLabel = categories.find((category) => category.slug === product.category)?.label;
-  return (
-    <section className="wrap detail-page">
-      <button className="back-link" onClick={onBack}><ArrowLeft size={16} /> Retour à la boutique</button>
-      <div className="breadcrumbs"><a href="/">Accueil</a><ChevronRight size={13} /><a href={`/categories/${product.category}`}>{categoryLabel}</a><ChevronRight size={13} /><span>{product.name}</span></div>
-      <div className="product-detail">
-        <div className="detail-image"><img src={product.image} alt={product.name} /><span className="product-badge badge-local">{product.origin}</span></div>
-        <div className="detail-info"><span className="eyebrow">{categoryLabel?.toLocaleUpperCase("fr-FR")}</span><h1>{product.name}</h1><div className="detail-rating"><span className="star">★</span><b>{product.rating.toFixed(1)}</b><span>{product.reviews} avis de démonstration</span></div><div className="detail-price">{formatPrice(product.price)} {product.oldPrice && <del>{formatPrice(product.oldPrice)}</del>}</div><p className="detail-description">{product.description}</p><div className="detail-origin"><span className="origin-icon">✳</span><span><b>{product.origin}</b><small>Vendu par {product.seller}</small></span></div><div className="detail-demo-note"><Sparkles size={16} /><span>Page de démonstration : l’achat et le paiement ne sont pas activés.</span></div><div className="detail-actions"><button className="button button-dark add-to-bag" onClick={onAdd}><ShoppingBag size={18} /> Ajouter au panier démo</button><button className={`favorite-detail ${favorite ? "is-favorite" : ""}`} aria-label="Ajouter aux favoris" onClick={onFavorite}><Heart size={20} fill={favorite ? "currentColor" : "none"} /></button></div><div className="delivery-note"><Truck size={17} /><span>Informations de livraison communiquées lors du lancement.</span></div>
-        </div>
-      </div>
-      <div className="related-heading"><div><span className="eyebrow">À DÉCOUVRIR AUSSI</span><h2>Des trouvailles qui pourraient te plaire</h2></div><button className="text-link" onClick={() => setLocation("/")}>Tout voir <ArrowRight size={16} /></button></div>
-      <div className="product-grid related-grid">{products.filter((item) => item.slug !== product.slug).slice(0, 4).map((item) => <a key={item.id} className="related-card" href={`/produit/${item.slug}`}><img src={item.image} alt={item.name} loading="lazy" /><span>{item.name}</span><b>{formatPrice(item.price)}</b></a>)}</div>
-    </section>
-  );
+  return <div className="app-shell">
+    <div className="announcement"><span>LES BONNES TROUVAILLES SONT ICI</span><span className="announce-dot">✳</span><span>Découvre le meilleur du quotidien</span><ArrowRight size={14} /></div>
+    <header className="site-header"><div className="header-main wrap"><button className="icon-button mobile-menu" aria-label="Ouvrir le menu" onClick={() => setMenuOpen(!menuOpen)}><Menu size={21} /></button><Brand /><div className="searchbar"><Search size={18} /><input aria-label="Rechercher un produit" placeholder="Tu cherches quoi aujourd’hui ?" value={search} onChange={(event) => setSearch(event.target.value)} />{search && <button aria-label="Effacer la recherche" className="search-clear" onClick={() => setSearch("")}><X size={15} /></button>}</div><div className="header-actions"><a className="header-action" href="/admin.html"><span className="action-icon"><Store size={19} /></span><span>Espace admin</span></a><button className="header-action cart-action" onClick={() => cartCount ? setCartOpen(true) : toast.error("Votre panier est vide.")}><span className="action-icon"><ShoppingBag size={19} />{cartCount > 0 && <b className="counter">{cartCount}</b>}</span><span>Panier · {formatPrice(cartSubtotal)}</span></button></div></div><nav className={`category-nav ${menuOpen ? "nav-open" : ""}`} aria-label="Catégories"><div className="wrap nav-inner"><button className="nav-link nav-all" onClick={() => { setActiveCategory("tout"); setLocation("/"); }}>Tout voir <ChevronDown size={14} /></button>{categories.filter((category) => !category.parent_id).map((category) => <a key={category.id} href={`/categories/${category.slug}`} onClick={() => setMenuOpen(false)}>{category.name}</a>)}<span className="nav-spacer" /><span className="nav-seller"><Truck size={15} /> Livraison Tana 5 000 Ar</span></div></nav></header>
+    <main>
+      {productSlug && selectedProduct ? <section className="wrap detail-page"><button className="back-link" onClick={() => setLocation("/")}><ChevronRight className="back-chevron" size={16} /> Retour à la boutique</button><div className="product-detail"><div className="detail-image"><img src={productImageUrl(selectedProduct.image_path)} alt={selectedProduct.name} /></div><div className="detail-info"><span className="eyebrow">{categoryLabel(selectedProduct.category_id).toLocaleUpperCase("fr-FR")}</span><h1>{selectedProduct.name}</h1><div className="detail-price">{formatPrice(selectedProduct.price_ar)} {selectedProduct.compare_at_price_ar && <del>{formatPrice(selectedProduct.compare_at_price_ar)}</del>}</div><p className="detail-description">{selectedProduct.description}</p><p>{selectedProduct.stock} disponible(s)</p><button className="button button-dark add-to-bag" onClick={() => addToCart(selectedProduct)} disabled={selectedProduct.stock < 1}><ShoppingBag size={18} /> Ajouter au panier</button></div></div></section> : <>
+        <section className="wrap hero-wrap"><div className="hero"><div className="hero-copy"><span className="hero-kicker"><Sparkles size={14} /> LA BOUTIQUE QUI A DE TOUT</span><h1>De belles trouvailles.<br /><span>Des prix tout doux.</span></h1><p>Petits objets malins, jolies créations d’ici et essentiels du quotidien. Tout le monde y trouve son bonheur.</p><div className="hero-buttons"><button className="button button-dark" onClick={() => document.getElementById("catalogue")?.scrollIntoView({ behavior: "smooth" })}>Explorer la boutique <ArrowRight size={16} /></button></div><div className="hero-proof"><span>Une sélection pensée pour Madagascar</span></div></div><div className="hero-art"><img src={productImageUrl(settings?.home_hero_image || "/images/colorful-bags.jpg")} alt="Sélection Mada Shopping" /><div className="hero-sticker"><span>les coups<br />de cœur</span><b>✳</b></div><div className="hero-art-caption">DES TROUVAILLES D’ICI</div></div></div><div className="trust-row"><div><span className="trust-icon orange"><ShoppingBag size={18} /></span><span><b>Panier sans compte</b><small>Commande en quelques étapes</small></span></div><div><span className="trust-icon green"><Sparkles size={18} /></span><span><b>Paiement manuel</b><small>Acompte de 30 % avec justificatif</small></span></div><div><span className="trust-icon purple"><Truck size={18} /></span><span><b>Livraison à Madagascar</b><small>Tana et province</small></span></div></div></section>
+        <section className="wrap catalog-section" id="catalogue"><div className="section-heading catalog-heading"><div><span className="eyebrow">{search ? "RÉSULTATS DE RECHERCHE" : selectedCategory ? "CATÉGORIE" : "LA SÉLECTION DU MOMENT"}</span><h2>{search ? `Résultats pour « ${search} »` : selectedCategory?.name ?? "De belles trouvailles, à petits prix."}</h2><p>{search ? `${listingProducts.length} article(s)` : "Des idées utiles et des créations locales."}</p></div></div><div className="catalog-toolbar"><div className="filter-chips"><button className={activeCategory === "tout" ? "chip active" : "chip"} onClick={() => { setActiveCategory("tout"); setLocation("/"); }}>Tout</button>{categories.map((category) => <button key={category.id} className={activeCategory === category.slug ? "chip active" : "chip"} onClick={() => { setActiveCategory(category.slug); setLocation(`/categories/${category.slug}`); }}>{category.name}</button>)}</div><label className="sort-control"><SlidersHorizontal size={15} /><span>Trier :</span><select value={sort} onChange={(event) => setSort(event.target.value)}><option value="recommande">Nouveautés</option><option value="prix-croissant">Prix croissant</option><option value="prix-decroissant">Prix décroissant</option></select></label></div>{loading ? <div className="empty-state"><p>Chargement du catalogue…</p></div> : loadError ? <div className="empty-state"><h3>La boutique est momentanément indisponible</h3><p>{loadError}</p></div> : listingProducts.length ? <div className="product-grid">{listingProducts.map((product) => <article key={product.id} className="product-card"><a className="product-image" href={`/produit/${product.slug}`}><img src={productImageUrl(product.image_path)} alt={product.name} loading="lazy" /></a><button className={`favorite-button ${favorites.includes(product.id) ? "is-favorite" : ""}`} aria-label="Favoris" onClick={() => toggleFavorite(product.id)}><Heart size={18} fill={favorites.includes(product.id) ? "currentColor" : "none"} /></button><div className="product-info"><div className="product-category">{categoryLabel(product.category_id)}</div><a href={`/produit/${product.slug}`} className="product-title">{product.name}</a><div className="rating-line"><span className="seller-mini">{product.origin}</span><span>· {product.stock} en stock</span></div><div className="product-price-row"><div><strong>{formatPrice(product.price_ar)}</strong>{product.compare_at_price_ar && <del>{formatPrice(product.compare_at_price_ar)}</del>}</div><button className="add-button" onClick={() => addToCart(product)} aria-label={`Ajouter ${product.name} au panier`}><ShoppingBasket size={17} /></button></div></div></article>)}</div> : <div className="empty-state"><span className="empty-emoji">⌕</span><h3>{products.length ? "Aucun article trouvé" : "Le catalogue ouvre bientôt"}</h3><p>{products.length ? "Essaie un autre mot ou une autre catégorie." : "De nouveaux produits seront ajoutés par l’administration."}</p><a className="button button-outline" href="/admin.html">Accéder à l’espace admin <ArrowRight size={16} /></a></div>}</section>
+      </>}
+    </main>
+    <footer className="site-footer"><div className="wrap footer-top"><div><Brand /><p>Les trouvailles du quotidien, réunies au même endroit. Pensé avec le cœur à Madagascar.</p></div><div className="footer-col"><b>Explorer</b><a href="/">Tous les produits</a><a href="/admin.html">Administration</a></div><div className="footer-note"><span>Commande manuelle</span><p>Un acompte de 30 % est demandé avec une preuve de paiement Mobile Money ou virement.</p></div></div><div className="wrap footer-bottom"><span>© 2026 Mada Shopping</span><span>Une marketplace pensée pour Madagascar</span></div></footer>
+    <Checkout open={cartOpen} onClose={() => setCartOpen(false)} cart={cart} products={products} settings={settings} onComplete={() => setCart({})} />
+  </div>;
 }

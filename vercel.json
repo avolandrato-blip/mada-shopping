@@ -1,0 +1,10 @@
+{
+  "installCommand": "pnpm install --frozen-lockfile",
+  "buildCommand": "pnpm build:static",
+  "outputDirectory": "dist/public",
+  "rewrites": [
+    { "source": "/admin", "destination": "/admin.html" },
+    { "source": "/produit/:slug", "destination": "/index.html" },
+    { "source": "/categories/:slug", "destination": "/index.html" }
+  ]
+}

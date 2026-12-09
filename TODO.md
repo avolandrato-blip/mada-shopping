@@ -1,8 +1,11 @@
-# TODO — Mada Shopping · Lot 1
+# TODO — Mada Shopping
 
-- [x] **Identité visuelle Mada Shopping** — Créer une identité colorée et dynamique pour Mada Shopping, avec une marque reconnaissable adaptée à une marketplace malgache généraliste.
-- [x] **Accueil responsive** — Mettre en place une page d’accueil responsive mettant en avant la boutique officielle et les découvertes du moment ; l’interface doit être pensée en priorité pour les écrans mobiles.
-- [x] **Navigation et catégories** — Fournir une navigation intuitive vers les grandes catégories de produits.
-- [x] **Recherche et catalogue de démonstration** — Permettre la recherche de produits dans un catalogue de démonstration présentant des produits du quotidien, avec prix, visuels et informations synthétiques.
-- [x] **Fiches produit de démonstration** — Rendre accessibles depuis le catalogue des fiches produit de démonstration.
-- [x] **Préparation marketplace future** — Garder une structure pouvant accueillir ultérieurement plusieurs vendeurs et une marketplace hybride, sans activer ces fonctions dans cette étape. Cette vitrine ne traite pas de vrais paiements ni de commandes.
+- [x] **Deux entrées HTML distinctes** — L’entrée client reste `index.html`. L’entrée d’administration est `admin.html`, sans auto-inscription publique, et Vercel prend en charge `/admin` ainsi que les routes produit et catégorie.
+- [x] **Projet Supabase dédié** — Le projet Mada Shopping est séparé de MadaMove. Les tables catalogue, catégories, paramètres boutique, commandes et lignes de commande ont RLS ; les buckets produits (public) et preuves de paiement (privé) sont créés.
+- [x] **Boutique client sans compte** — Charger les menus et articles depuis Supabase, rechercher et filtrer le catalogue, consulter une fiche produit, conserver plusieurs articles dans le panier et passer commande sans créer de compte.
+- [x] **Acompte et preuve** — Calculer un acompte de 30 % de la valeur des articles ; accepter Mobile Money ou virement manuel et joindre une image ou un PDF de preuve au panier/à la commande.
+- [x] **Livraison** — Appliquer 5 000 Ar à Antananarivo ; pour la province, collecter le transporteur Soatrans Colis, COTISSE ou autre et marquer le tarif comme à confirmer.
+- [x] **Administration catalogue** — Après connexion admin, ajouter/supprimer des menus et sous-menus, créer/supprimer des articles, gérer descriptions, prix, stock, visibilité et images.
+- [x] **Administration des commandes et de la boutique** — Afficher les commandes et leurs preuves privées, changer leur statut, modifier l’image d’accueil et renseigner les instructions Mobile Money/virement.
+- [ ] **Premier compte administrateur** — L’adresse doit être fournie par le propriétaire puis autorisée dans `private.admin_allowlist` ; aucun email n’a encore été fourni.
+- [ ] **Configuration et déploiement Vercel** — Ajouter `VITE_SUPABASE_URL` et la clé publishable dans les variables Vercel, puis déployer. Aucun déploiement Vercel n’a été effectué dans cette session.
