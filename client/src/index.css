@@ -105,6 +105,8 @@ img { display: block; max-width: 100%; }
 .nav-menu { position: relative; }
 .nav-menu summary { display: inline-flex; align-items: center; gap: 5px; list-style: none; color: #66635c; cursor: pointer; font-size: 11px; font-weight: 500; white-space: nowrap; }
 .nav-menu summary::-webkit-details-marker { display: none; }
+.nav-menu-label { color: inherit; }
+.nav-menu-label:hover { color: inherit; }
 .nav-menu summary svg { transition: transform .18s ease; }
 .nav-menu[open] summary, .nav-menu summary:hover { color: var(--coral); }
 .nav-menu[open] summary svg { transform: rotate(180deg); }
