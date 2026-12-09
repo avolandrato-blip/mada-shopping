@@ -1,4 +1,5 @@
 import { createClient } from "@supabase/supabase-js";
+import { appPath } from "@/lib/paths";
 
 // These values are publishable browser configuration. Keep the service-role key out of the client.
 const projectUrl = import.meta.env.VITE_SUPABASE_URL || "https://lympeprohmsvywhfwqsz.supabase.co";
@@ -13,7 +14,8 @@ export const supabase = createClient(projectUrl, publishableKey, {
 });
 
 export function productImageUrl(path: string | null | undefined) {
-  if (!path) return "/images/colorful-bags.jpg";
-  if (/^(https?:)?\/\//i.test(path) || path.startsWith("/")) return path;
+  if (!path) return appPath("/images/colorful-bags.jpg");
+  if (/^(https?:)?\/\//i.test(path)) return path;
+  if (path.startsWith("/")) return appPath(path);
   return supabase.storage.from("product-images").getPublicUrl(path).data.publicUrl;
 }
