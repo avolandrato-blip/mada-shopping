@@ -9,4 +9,4 @@
 - [x] **Administration des commandes et de la boutique** — Afficher les commandes et leurs preuves privées, changer leur statut, modifier l’image d’accueil et renseigner les instructions Mobile Money/virement.
 - [ ] **Premier compte administrateur** — `andrianasolo.ndrato@gmail.com` est autorisée dans `private.admin_allowlist` ; le compte Auth confirmé sans courriel d’activation reste à créer.
 - [ ] **Configuration et déploiement Vercel** — Ajouter `VITE_SUPABASE_URL` et la clé publishable dans les variables Vercel, puis déployer. Aucun déploiement Vercel n’a été effectué dans cette session.
-- [ ] **Publication GitHub Pages** — Construire la boutique et l’entrée admin avec GitHub Actions, déployer `dist/public`, et servir `404.html` comme repli pour les routes client.
+- [x] **Publication GitHub Pages** — Construire la boutique et l’entrée admin avec GitHub Actions, déployer `dist/public`, et servir `404.html` comme repli pour les routes client.
