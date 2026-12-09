@@ -10,3 +10,4 @@
 - [ ] **Premier compte administrateur** — `andrianasolo.ndrato@gmail.com` est autorisée dans `private.admin_allowlist` ; le compte Auth confirmé sans courriel d’activation reste à créer.
 - [ ] **Configuration et déploiement Vercel** — Ajouter `VITE_SUPABASE_URL` et la clé publishable dans les variables Vercel, puis déployer. Aucun déploiement Vercel n’a été effectué dans cette session.
 - [x] **Publication GitHub Pages** — Construire la boutique et l’entrée admin avec GitHub Actions, déployer `dist/public`, et servir `404.html` comme repli pour les routes client.
+- [x] **Catalogue de démonstration et carrousel d’accueil** — Ajouter 18 sous-menus et 54 produits actifs dans Supabase, puis afficher ces produits dans un carrousel automatique accessible, utilisable au clavier et au toucher, avec prise en charge de `prefers-reduced-motion`.
