@@ -162,7 +162,7 @@ img { display: block; max-width: 100%; }
 .trust-row b { font-size: 10px; margin-bottom: 3px; }
 .trust-row small { color: #8b887f; font-size: 9px; }
 
-.featured-section { padding-top: 39px; }
+.featured-section { padding-top: 16px; }
 .featured-heading { margin-bottom: 17px; }
 .featured-controls { flex: 0 0 auto; }
 .rotate-left { transform: rotate(180deg); }
@@ -331,7 +331,7 @@ img { display: block; max-width: 100%; }
   .hero-confetti { display: none; }
   .trust-row { padding: 15px 0 17px; gap: 5px; }.trust-row > div { padding: 0 8px; border: 0; gap: 7px; align-items: flex-start; }.trust-row > div:first-child { padding-left: 2px; }
   .trust-icon { width: 29px; height: 29px; border-radius: 9px; flex: 0 0 auto; }.trust-icon svg { width: 15px; }.trust-row b { font-size: 8px; }.trust-row small { font-size: 7px; line-height: 1.35; }
-  .featured-section { padding-top: 29px; }.featured-heading { align-items: end; }.featured-heading h2 { font-size: 23px; }.featured-heading p { max-width: 235px; }.featured-track { grid-auto-columns: minmax(220px, 78vw); gap: 11px; }.featured-slide .product-card { padding: 8px; }.featured-slide .product-info { padding-top: 10px; }
+  .featured-section { padding-top: 10px; }.featured-heading { align-items: end; }.featured-heading h2 { font-size: 23px; }.featured-heading p { max-width: 235px; }.featured-track { grid-auto-columns: minmax(220px, 78vw); gap: 11px; }.featured-slide .product-card { padding: 8px; }.featured-slide .product-info { padding-top: 10px; }
   .category-section { padding-top: 34px; }.section-heading { margin-bottom: 16px; gap: 10px; }.section-heading h2, .related-heading h2 { font-size: 23px; }.section-heading p { font-size: 10px; }
   .category-list { grid-template-columns: repeat(6, 137px); gap: 9px; margin-right: -16px; padding-right: 16px; }.category-tile { height: 126px; padding: 12px; }.category-illustration { width: 38px; height: 38px; font-size: 22px; }.category-name { font-size: 11px; }.category-count { font-size: 8px; }
   .catalog-section { padding: 39px 0 43px; }.catalog-heading { align-items: flex-start; }.catalog-heading h2 { font-size: 23px; }.catalog-heading .eyebrow { font-size: 8px; }.catalog-heading > .text-link { display: none; }
