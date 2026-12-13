@@ -91,6 +91,9 @@ img { display: block; max-width: 100%; }
 .searchbar input { border: 0; outline: 0; background: transparent; width: 100%; color: var(--ink); font-size: 13px; }
 .searchbar input::placeholder { color: #969187; }
 .searchbar kbd { color: #98938b; background: #fff; border: 1px solid #e8e4dc; border-radius: 4px; font: 10px "DM Sans", sans-serif; white-space: nowrap; padding: 3px 5px; }
+.search-submit { width: 32px; height: 32px; flex: 0 0 auto; display: grid; place-items: center; border: 0; border-radius: 50%; background: #a36a70; color: #fff; transition: background .16s ease, transform .16s ease; }
+.search-submit:hover { background: #85545a; transform: translateX(1px); }
+.search-submit:focus-visible, .search-clear:focus-visible { outline: 2px solid #a36a70; outline-offset: 2px; }
 .search-clear, .icon-button { border: 0; background: transparent; display: grid; place-items: center; color: #8f8a82; padding: 4px; }
 .header-actions { display: flex; align-items: center; gap: 20px; margin-left: auto; }
 .header-action { border: 0; background: transparent; color: #4c4b46; font-size: 10px; display: flex; align-items: center; gap: 7px; padding: 4px 0; white-space: nowrap; }
@@ -329,7 +332,7 @@ img { display: block; max-width: 100%; }
   .header-main { height: 65px; display: grid; grid-template-columns: 27px 1fr 80px; gap: 9px; }
   .mobile-menu { display: grid; }.brand { gap: 7px; }.brand-mark { width: 31px; height: 31px; border-radius: 10px 10px 10px 4px; }.brand-mark span { font-size: 25px; }.brand-name { font-size: 15px; }.brand-name span { font-size: 7px; }
   .searchbar { position: absolute; top: 72px; left: 16px; right: 16px; height: 40px; max-width: none; padding: 0 10px; z-index: 2; }
-  .searchbar kbd { display: none; }
+  .searchbar kbd { display: none; }.search-submit { width: 29px; height: 29px; }
   .header-actions { margin: 0 0 0 auto; gap: 8px; }.header-action { padding: 6px 3px; }.header-action > span:last-child { display: none; }.action-icon svg { width: 18px; height: 18px; }
   .category-nav { border: 0; padding: 45px 0 0; }.nav-inner { height: 40px; gap: 17px; overflow-x: auto; scrollbar-width: none; }.nav-inner::-webkit-scrollbar { display: none; }.nav-inner > a, .nav-link, .nav-menu summary { font-size: 9px; }.nav-seller { display: none; }
   .nav-menu { flex: 0 0 auto; }.nav-menu[open] { padding-bottom: 145px; }.nav-dropdown { top: 28px; left: -7px; min-width: 170px; }.nav-dropdown::before { left: 14px; }
