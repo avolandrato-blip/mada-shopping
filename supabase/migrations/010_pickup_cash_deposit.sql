@@ -69,8 +69,8 @@ begin
   if v_customer_email is not null and length(v_customer_email) > 200 then
     raise exception 'Adresse e-mail invalide';
   end if;
-  if v_payment_method not in ('mobile_money', 'cash') then
-    raise exception 'Choisissez Mobile Money ou espèces';
+  if v_payment_method not in ('mobile_money', 'cash', 'bank_transfer') then
+    raise exception 'Mode de paiement invalide';
   end if;
   if v_delivery_type = 'pickup' then
     v_shipping := 0;
@@ -132,5 +132,5 @@ begin
   return query select v_order_id, v_order_code, v_subtotal, v_deposit, v_shipping, v_total, v_quote_pending;
 end;
 $$;
-revoke all on function public.place_order(jsonb, jsonb, jsonb) from public;
-grant execute on function public.place_order(jsonb, jsonb, jsonb) to anon, authenticated;
+revoke all on function public.place_order(jsonb, jsonb, jsonb) from public, authenticated;
+grant execute on function public.place_order(jsonb, jsonb, jsonb) to anon;
