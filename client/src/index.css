@@ -377,6 +377,7 @@ img { display: block; max-width: 100%; }
 .checkout-summary > div { display: flex; justify-content: space-between; gap: 14px; padding: 5px 0; font-size: 11px; }
 .checkout-summary > div:last-of-type { border-top: 1px solid var(--line); margin-top: 4px; padding-top: 10px; }
 .checkout-summary .deposit-line { color: #db583a; font-weight: 700; }
+.checkout-summary .discount-line { color: #51815a; font-weight: 700; }
 .checkout-summary small { display: block; margin-top: 7px; color: #858077; font-size: 9px; line-height: 1.5; }
 .checkout-form { display: grid; gap: 13px; }
 .checkout-form label, .admin-form-card > label, .admin-form-card .form-grid > label, .admin-auth-card label { display: grid; gap: 6px; color: #504d45; font-size: 10px; font-weight: 600; }
@@ -441,6 +442,18 @@ img { display: block; max-width: 100%; }
 .danger-action { display: inline-grid; place-items: center; padding: 6px; color: #a94437; }
 .admin-empty { min-height: 170px; display: grid; place-content: center; justify-items: center; gap: 8px; border: 1px dashed #ded9cf; border-radius: 9px; color: #8d887e; text-align: center; font-size: 10px; }
 .admin-empty p { margin: 0; }
+.product-cost-subline { display: block; margin-top: 4px; color: #8b8479; font-size: 9px; }
+.financial-kpis { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 11px; margin: 18px 0; }
+.financial-kpi { min-width: 0; padding: 16px; border: 1px solid #e9e5dc; border-radius: 9px; background: #fff; }
+.financial-kpi span { display: block; color: #817b71; font-size: 10px; font-weight: 600; }
+.financial-kpi strong { display: block; margin: 9px 0 5px; color: #292721; font: 600 clamp(18px, 2vw, 25px) "Space Grotesk", sans-serif; letter-spacing: -.045em; overflow-wrap: anywhere; }
+.financial-kpi small { display: block; color: #89847b; font-size: 9px; line-height: 1.5; }
+.financial-note, .financial-method { margin: 0 0 12px; padding: 11px 13px; border: 1px solid #ead7c5; border-radius: 7px; background: #fff8ef; color: #6d5948; font-size: 10px; line-height: 1.55; }
+.financial-method { border-color: #ece8df; background: #fff; color: #77736b; }
+.financial-table { min-width: 1120px; }
+.financial-table td:first-child { max-width: 220px; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 1000px) { .financial-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) { .financial-kpis { grid-template-columns: 1fr; gap: 8px; }.financial-kpi { padding: 13px; }.admin-section-head { align-items: flex-start; } }
 .category-admin-list { overflow: hidden; border: 1px solid #e9e5dc; border-radius: 8px; background: #fff; }
 .category-admin-row { display: grid; grid-template-columns: 22px minmax(120px, 1fr) minmax(160px, 1.1fr) 34px; align-items: center; gap: 8px; padding: 11px 13px; border-bottom: 1px solid #efede8; font-size: 10px; }
 .category-admin-row:last-child { border-bottom: 0; }
