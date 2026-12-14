@@ -1,5 +1,5 @@
--- Add free order pickup and cash as a deposit method. Keep legacy bank-transfer values
--- valid in stored rows, but stop accepting them for new orders through place_order.
+-- Add free order pickup and cash as a deposit method. Keep bank-transfer compatibility
+-- during rollout; the updated checkout no longer offers bank transfer to customers.
 alter table public.orders drop constraint if exists orders_delivery_type_check;
 alter table public.orders add constraint orders_delivery_type_check
   check (delivery_type in ('tana', 'province', 'pickup'));
